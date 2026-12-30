@@ -866,6 +866,11 @@ renderer.outputEncoding = THREE.sRGBEncoding;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.2;
 renderer.shadowMap.enabled = true;
+// Shadows are the costliest part of a frame and the slowest thing in the room to move is a
+// person walking, so they are redrawn every other frame. Nothing on screen is a frame sharper
+// for doing it twice as often.
+renderer.shadowMap.autoUpdate = false;
+let shadowFrame = 0;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const lin = h => new THREE.Color(h).convertSRGBToLinear();
@@ -2008,6 +2013,13 @@ function cookPortrait(id, kind){
   } catch(e){ url = ''; }
   portCache[key] = url;
   return url;
+}
+// The portraits are taken once and kept as pictures, so the renderer that took them has
+// nothing left to do. A second WebGL context costs the first one, so let it go.
+function releasePortraits(){
+  if (!portR) return;
+  try { portR.dispose(); if (portR.forceContextLoss) portR.forceContextLoss(); } catch(e){}
+  portR = null; portScene = null; portCam = null;
 }
 const portImg = (id, kind) => { const u = cookPortrait(id, kind); return u ? `<img src="${u}" alt="${esc(cookOf(id).name)}" draggable="false">` : `<b>${esc(cookOf(id).name)}</b>`; };
 
@@ -3311,6 +3323,7 @@ function buildLevel(dish, n){
   layout();
 }
 function buildMatch(mode, dish, seed){
+  releasePortraits();
   clearKitchens();
   const crew = players.length || 1;
   const def = mode === 'coop' ? rushDef(dish, seed, crew) : rushDef(dish, seed);
@@ -3371,6 +3384,7 @@ function pause(){ if (G.mode !== 'solo' || state !== 'play') return; state = 'pa
 function resume(){ state = 'play'; $('#pauseOv').hidden = true; }
 function toMenu(){
   state = 'menu';
+  releasePortraits();
   leaveNet();
   players = [];
   hideCursors();
@@ -3853,9 +3867,14 @@ function hostPublish(force){
     obj.picks = players.map(p => ({n:p.name, c:p.cook, r: p.ready ? 1 : 0, k:p.input.kind, col:p.color}));
     if ((phase === 'play' || phase === 'over' || phase === 'count') && live){
       // In co-op every phone is looking at the same counter, so it travels once.
+      // Working out every button's label is the most expensive thing the host does;
+      // with nobody holding a phone there is no one to send it to.
+      const phones = players.filter(p => p.input.kind === 'pad');
       obj.pads = {};
-      if (G.mode === 'coop') obj.pads[0] = G.kitchens[0].padState();
-      else players.forEach(p => { const k = kitchenOf(p); if (k) obj.pads[p.i] = k.padState(); });
+      if (phones.length){
+        if (G.mode === 'coop') obj.pads[0] = G.kitchens[0].padState();
+        else phones.forEach(p => { const k = kitchenOf(p); if (k) obj.pads[p.i] = k.padState(); });
+      }
       if (phase === 'over') obj.result = localResult();
     }
   } else if (G.mode === 'online'){
@@ -4303,15 +4322,19 @@ function updateCursors(dt){
     c.el.hidden = false;
     c.el.style.setProperty('--pc', p.color);
     c.el.classList.toggle('bad', !!(a && !a.run));
-    if (c.el.dataset.n !== p.name + p.cook){ c.el.dataset.n = p.name + p.cook; c.name.textContent = cookOf(p.cook).name; }
+    if (c.el.dataset.n !== p.name + p.cook){ c.el.dataset.n = p.name + p.cook; c.name.textContent = cookOf(p.cook).name; c.size = 0; }
     const label = a ? a.label : '';
-    if (c.act.textContent !== label) c.act.textContent = label;
+    if (c.act.textContent !== label){ c.act.textContent = label; c.size = 0; }
     if (p.hop > 0){ p.hop -= dt; if (!c.el.classList.contains('hop')){ c.el.classList.add('hop'); setTimeout(() => c.el.classList.remove('hop'), 190); } }
     const pos = project(k, st.world(1.35));
     // two cooks reaching for the same thing: stack the labels a whole one apart so both can be read
-    const stack = players.filter(q => q.i < p.i && kitchenOf(q) === k && q.input.kind !== 'pad' && k.navStations[clamp(q.cur, 0, k.navStations.length - 1)] === st).length;
-    const h = c.el.offsetHeight || 44;
-    const half = Math.min(c.el.offsetWidth, k.vp.w - 12) / 2 + 6;
+    let stack = 0;
+    for (const q of players) if (q.i < p.i && q.input.kind !== 'pad' && kitchenOf(q) === k && k.navStations[clamp(q.cur, 0, k.navStations.length - 1)] === st) stack++;
+    // Measuring an element makes the browser lay the page out again, so measure it only when
+    // the words change, never on a frame that just moves it.
+    if (!c.size){ c.ch = c.el.offsetHeight || 44; c.cw = c.el.offsetWidth || 120; c.size = 1; }
+    const h = c.ch;
+    const half = Math.min(c.cw, k.vp.w - 12) / 2 + 6;
     const x = clamp(pos.x, k.vp.x + half, k.vp.x + k.vp.w - half);
     const y = clamp(pos.y - stack * (h + 4), k.vp.y + h + 6, k.vp.y + k.vp.h - 6);
     c.el.style.left = x.toFixed(1) + 'px';
@@ -4761,18 +4784,26 @@ function frame(now){
 
   // render (split screen in couch mode)
   const W = innerWidth, H = innerHeight;
+  const shadows = (shadowFrame = (shadowFrame + 1) & 1) === 0;
   if (G.kitchens.length > 1){
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, W, H);
     renderer.clear();
     renderer.setScissorTest(true);
+    // Only the restaurant being drawn is in the scene for its own pass. Everything else - the
+    // other rooms and, because their lights hang off them, the other suns - is skipped, so four
+    // kitchens cost four times one. Left in, every pass redrew every room's shadows: sixteen.
     G.kitchens.forEach(k => {
+      G.kitchens.forEach(o => { o.root.visible = o === k; });
+      renderer.shadowMap.needsUpdate = shadows;
       renderer.setViewport(k.vp.x, H - k.vp.y - k.vp.h, k.vp.w, k.vp.h);
       renderer.setScissor(k.vp.x, H - k.vp.y - k.vp.h, k.vp.w, k.vp.h);
       renderer.render(scene, k.cam);
     });
+    G.kitchens.forEach(o => { o.root.visible = true; });
     renderer.setScissorTest(false);
   } else if (G.kitchens[0]){
+    renderer.shadowMap.needsUpdate = shadows;
     renderer.setViewport(0, 0, W, H);
     renderer.render(scene, G.kitchens[0].cam);
   }
