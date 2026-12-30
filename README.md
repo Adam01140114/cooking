@@ -46,16 +46,54 @@ The customers are a mix of everyone: every skin tone is equally likely, with a
 wide range of hair (afros, puffs, braids, locs, buns, hijabs, turbans and more),
 ages, builds and clothes.
 
-## Versus
+## Playing together
 
-- **Couch versus**: the game plays on one screen (hook it up to a TV). Each
-  player scans a QR code with their phone, and the phone becomes that cook's
-  station pad, connected straight to the TV over your Wi-Fi.
+Up to **four people on one screen**, in two shapes:
+
+- **Couch co-op**: everybody works the same counter and shares one till. More
+  cooks means a busier door, and the star goal is worked out from the queue that
+  actually walks in, so four hands have four hands' worth to do. The results
+  screen shows who finished what.
+- **Couch versus**: a kitchen each, split screen — side by side for two, four
+  quarters for three or four (with three, the spare quarter keeps the running
+  standings). Everyone gets the same kitchen and the same line of customers for a
+  three-minute rush, and the biggest till wins.
 - **Online versus**: send a link, and your rival runs their own restaurant from
   another computer, through the game server.
 
-Pick the restaurant in the lobby. Both players get the same kitchen and the same
-line of customers for a three-minute rush, and the bigger till wins.
+### Joining
+
+Players join the lobby one at a time, in whatever way suits them:
+
+- **A controller.** Plug it in and press any button. The left stick or the D-pad
+  walks a cursor along the worktop — left and right along a row, up and down
+  between the back row and the front — and **A** uses whatever it is pointing at.
+  Controllers need no server at all, so couch play works on a plain static host.
+- **A phone.** Scan the code in **Join with a phone**; every station becomes a
+  button, and the phone connects straight to the TV over your Wi-Fi.
+- **This screen.** One player can take the keyboard: arrow keys or WASD to move,
+  space to use. In co-op the mouse works too, drag and all.
+
+### The cooks
+
+Once at least two people are in, everyone picks a cook on the character select
+screen — each with their own look and one perk:
+
+| Cook | | Perk |
+| --- | --- | --- |
+| **Rosa** | Charms the regulars | Tips +25% |
+| **Dez** | Quick hands on the line | Cooks 25% faster |
+| **Pop** | Nobody rushes Pop | Customers wait 20% longer |
+| **Yuki** | Never takes an eye off the pass | Food takes 70% longer to burn |
+| **Marco** | Plays to the crowd | Double combo bonus |
+| **Nel** | Knows what everything is worth | Every dish sells for 12% more |
+| **Bram** | Steady through any rush | Tips +12% and 10% more patience |
+| **Kit** | Grew up behind this counter | Cooks 12% faster, tips +12% |
+
+No two cooks can wear the same hat. In co-op the whole counter gets the best of
+everyone's perks, so a second cook helps without four of them running away with
+it. Controllers move with left and right and lock in with **A**; phones get the
+same picker as a grid; the keyboard uses the arrows and space.
 
 ## Running it
 
@@ -67,12 +105,15 @@ npm start
 Then open http://localhost:6969. `server.js` serves the game and runs its
 multiplayer rooms (Node, Express and socket.io).
 
-- **Couch versus**: open the game on the computer hooked up to the TV and pick
-  Couch versus. Both players scan the code. When the game is opened on
-  localhost, the code uses the computer's Wi-Fi address so phones can reach it.
-  Each phone then opens a direct WebRTC link to the TV over your own Wi-Fi, so
-  pad taps don't make a round trip to a server; the pad's Link box shows
-  "⚡ Direct". If that link can't open, taps go through the server instead.
+- **Controllers** need nothing from the server: couch co-op and couch versus
+  with controllers work on any static host, `index.html` opened straight off
+  disk included.
+- **Phones** do need the server. Open the game on the computer hooked up to the
+  TV and scan the code. When the game is opened on localhost the code uses the
+  computer's Wi-Fi address so phones can reach it. Each phone then opens a
+  direct WebRTC link to the TV over your own Wi-Fi, so taps don't make a round
+  trip to a server; the pad's Link box shows "⚡ Direct". If that link can't
+  open, taps go through the server instead.
 - **Online versus**: send the link. Online matches run through the server, so
   for play over the internet host it somewhere public, such as Render.
 - **Solo** needs no server; opening `index.html` directly still works.

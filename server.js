@@ -9,10 +9,11 @@
  * read everyone else's. This server keeps those rooms:
  *
  * - Online versus: the two computers' presences go through this server.
- * - Couch versus: the TV and the phones are in the same room too, but each phone
- *   also opens a WebRTC link straight to the TV over their Wi-Fi; this server
- *   only passes the set-up messages ("room:signal"). If that link can't open,
- *   the phone's input keeps coming through here.
+ * - Couch co-op and couch versus: the TV and up to four phones are in the same room,
+ *   and each phone also opens a WebRTC link straight to the TV over their Wi-Fi; this
+ *   server only passes the set-up messages ("room:signal"). If that link can't open,
+ *   the phone's input keeps coming through here. Controllers plugged into the TV need
+ *   none of this, so couch play works with no server at all.
  *
  * Run: npm start  (PORT, default 6969). Render: see render.yaml.
  */
@@ -24,7 +25,7 @@ const path = require('path');
 const { Server } = require('socket.io');
 
 const PORT = process.env.PORT || 6969;
-const MAX_PEERS = 8;            // per room: the TV, two phones, and some slack for reconnects
+const MAX_PEERS = 12;           // per room: the TV, up to four phones, and some slack for reconnects
 const MAX_PRESENCE = 16 * 1024; // bytes of JSON per presence update
 const NAME_RE = /^[a-z0-9-]{1,40}$/;
 
