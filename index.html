@@ -270,6 +270,8 @@ details.how summary{cursor:pointer;font-weight:900;color:var(--ink)}
 .pcard .pin{font-size:13px;font-weight:800;color:var(--ink-soft);display:flex;align-items:center;gap:6px}
 .pcard .pin svg{width:17px;height:17px;flex:none}
 .pcard .pck{font-size:13px;font-weight:800;color:var(--ink)}
+.pcard .pcpu{border:0;background:var(--ink);color:var(--paper);font:900 10px var(--body);letter-spacing:.1em;text-transform:uppercase;border-radius:999px;padding:3px 9px;cursor:pointer;margin-left:2px}
+.pcard .pcpu:hover{background:var(--teal)}
 .pcard.empty{border-style:dashed;background:var(--paper-2);align-items:center;justify-content:center;text-align:center;min-height:78px;color:var(--ink-soft);font-size:13px;font-weight:800;line-height:1.35}
 .pcard .pout{position:absolute;top:6px;right:6px;border:0;background:transparent;color:var(--ink-soft);font:900 11px var(--body);letter-spacing:.08em;text-transform:uppercase;cursor:pointer;padding:4px 6px;border-radius:8px}
 .pcard .pout:hover{background:var(--paper-2);color:var(--tomato)}
@@ -283,6 +285,7 @@ details.invite summary{cursor:pointer;font:900 12px var(--body);letter-spacing:.
 .pick.locked{border-color:var(--pc);background:#fffdf4;transform:translateY(-3px);box-shadow:0 7px 0 color-mix(in srgb,var(--pc) 45%,#fff)}
 .pick .pn{font:17px var(--display);color:var(--pc);display:flex;align-items:center;gap:6px}
 .pick .pn i{width:10px;height:10px;border-radius:50%;background:var(--pc)}
+.pick .pn .lv{font:900 9.5px var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--paper);background:var(--ink);border-radius:999px;padding:2px 7px}
 .pick .port{width:100%;max-width:150px;aspect-ratio:3/4;background:radial-gradient(ellipse at 50% 85%,#f1e6cc,#e6d8b6);border-radius:14px;display:grid;place-items:center;overflow:hidden}
 .pick .port img{width:100%;height:100%;object-fit:contain;display:block;animation:popPort .25s cubic-bezier(.2,1.6,.4,1)}
 @keyframes popPort{from{transform:scale(.82);opacity:.2}}
@@ -394,7 +397,7 @@ details.invite summary{cursor:pointer;font:900 12px var(--body);letter-spacing:.
         <li><span>Tap an ingredient to use it: buns and toppings go onto a plate, patties go on the griddle. Tap food on the griddle when it's done to put it on a plate.</span></li>
         <li><span>Tap a finished plate, drink or side to serve it. You can also drag food straight onto a customer, or onto the bin.</span></li>
         <li><span>Fast service earns tips. Hit the coin goal for stars, then spend coins on upgrades.</span></li>
-        <li><span>Playing together? Plug in a controller and press a button to join: the stick or D-pad walks your cursor along the counter, and A uses whatever it is pointing at. A phone works too — scan the code and every station becomes a button.</span></li>
+        <li><span>Playing together? Plug in a controller and press a button to join: the stick or D-pad walks your cursor along the counter, and A uses whatever it is pointing at. A phone works too — scan the code and every station becomes a button. On your own, add a computer cook to play against or alongside.</span></li>
       </ol>
     </details>
   </div>
@@ -421,7 +424,7 @@ details.invite summary{cursor:pointer;font:900 12px var(--body);letter-spacing:.
     <div class="opts three" id="lobDish"></div>
     <p class="q">Players</p>
     <div class="roster" id="roster"></div>
-    <div class="joinrow" id="joinRow"><button class="btn small green" id="joinLocal">Add this screen</button></div>
+    <div class="joinrow" id="joinRow"><button class="btn small green" id="joinLocal">Add this screen</button><button class="btn small alt" id="joinCpu">Add a computer cook</button></div>
     <details class="invite" id="inviteBox"><summary>Join with a phone</summary>
       <div class="lobbygrid">
         <div class="qr" id="qr"></div>
@@ -3328,6 +3331,7 @@ function buildMatch(mode, dish, seed){
   players.forEach((p, i) => {
     p.cur = G.mode === 'coop' ? Math.round(i * navN / Math.max(1, players.length)) : 0;
     p.held = {}; p.hop = 0;
+    p.cpuAim = null; p.cpuT = rr(.5, 1.4);
   });
   showPlayHud(mode);
   layout();
@@ -3644,20 +3648,22 @@ function renderRoster(){
   const cards = players.map(p => `<div class="pcard on" style="--pc:${p.color}">
       <button class="pout" data-out="${p.i}">Leave</button>
       <div class="pn"><i></i>${esc(p.name)}</div>
-      <div class="pin">${IN_ICON[p.input.kind]}${esc(IN_NAME[p.input.kind])}</div>
+      <div class="pin">${IN_ICON[p.input.kind]}${esc(IN_NAME[p.input.kind])}${p.input.kind === 'cpu' ? `<button class="pcpu" data-lvl="${p.i}" title="How hard it plays">${esc(cpuLevel(p.cpu).name)}</button>` : ''}</div>
       <div class="pck">Cook: ${esc(cookOf(p.cook).name)}</div>
     </div>`);
   if (players.length < MAX_PLAYERS){
     const gp = gamepadsHere().length;
     const ways = [gp ? 'press any button on a controller' : 'plug in a controller and press a button', 'scan the code with a phone'];
-    if (!localPlayer()) ways.push('or use this screen');
+    if (!localPlayer()) ways.push('use this screen');
+    ways.push('or add a computer cook');
     cards.push(`<div class="pcard empty"><b>${players.length ? 'Room for one more' : 'Nobody yet'}</b><br>To join, ${ways.join(' · ')}.</div>`);
   }
   $('#roster').innerHTML = cards.join('');
   $('#joinLocal').hidden = !!localPlayer() || players.length >= MAX_PLAYERS;
+  $('#joinCpu').hidden = players.length >= MAX_PLAYERS;
   const start = $('#lobStart');
   start.disabled = players.length < 2;
-  start.textContent = players.length < 2 ? 'Waiting for one more cook…' : 'Pick your cooks';
+  start.textContent = players.length < 2 ? 'Add one more cook to start' : 'Pick your cooks';
   renderSlots();
 }
 function renderSlots(err){
@@ -3689,6 +3695,12 @@ $('#lobDish').addEventListener('click', e => {
   hostPublish(true);
 });
 $('#roster').addEventListener('click', e => {
+  const lv = e.target.closest('[data-lvl]');
+  if (lv){
+    const p = players[+lv.dataset.lvl];
+    if (p && p.input.kind === 'cpu'){ p.cpu = CPU_LEVELS[(cpuLevel(p.cpu).i + 1) % CPU_LEVELS.length].id; sfx.tick(); renderRoster(); hostPublish(true); }
+    return;
+  }
   const b = e.target.closest('[data-out]'); if (!b) return;
   const p = players[+b.dataset.out]; if (!p) return;
   dropPlayer(p); renderRoster(); hostPublish(true);
@@ -3700,13 +3712,25 @@ $('#joinLocal').addEventListener('click', () => {
   sfx.join();
   renderRoster(); hostPublish(true);
 });
+$('#joinCpu').addEventListener('click', () => {
+  const taken = new Set(players.map(x => x.cook));
+  const free = COOKS.filter(c => !taken.has(c.id));
+  const p = addPlayer({kind:'cpu'});
+  if (!p){ toast('Four cooks is a full kitchen.'); return; }
+  p.cpu = 'steady';
+  p.cpuT = 1;
+  if (free.length) p.cook = free[Math.floor(Math.random() * free.length)].id;
+  sfx.join();
+  toast(`${p.name} is a computer cook`, true);
+  renderRoster(); hostPublish(true);
+});
 $('#lobStart').addEventListener('click', openSelect);
 
 // --- pick your cook
 function openSelect(){
   if (!net || players.length < 2) return;
   state = 'select';
-  players.forEach(p => { p.ready = false; });
+  players.forEach(p => { p.ready = false; if (p.input.kind === 'cpu') p.cpuT = .7 + Math.random() * 1.3; });
   $('#selKicker').textContent = (net.game === 'coop' ? 'Couch co-op' : 'Couch versus') + ' · ' + REST[menuDish].title;
   renderPicks();
   showOnly('selectOv');
@@ -3716,9 +3740,9 @@ function renderPicks(){
   if (state !== 'select') return;
   $('#picks').innerHTML = players.map(p => {
     const c = cookOf(p.cook);
-    const how = p.input.kind === 'gamepad' ? 'A to lock in' : p.input.kind === 'pad' ? 'Lock in on your phone' : 'Space to lock in';
+    const how = p.input.kind === 'gamepad' ? 'A to lock in' : p.input.kind === 'pad' ? 'Lock in on your phone' : p.input.kind === 'cpu' ? 'Making up its mind…' : 'Space to lock in';
     return `<div class="pick ${p.ready ? 'locked' : ''}" style="--pc:${p.color}">
-      <div class="pn"><i></i>${esc(p.name)}</div>
+      <div class="pn"><i></i>${esc(p.name)}${p.input.kind === 'cpu' ? `<span class="lv">${esc(cpuLevel(p.cpu).name)}</span>` : ''}</div>
       <div class="port">${portImg(p.cook, 'full')}</div>
       <div class="arrows"><button data-p="${p.i}" data-d="-1" aria-label="Previous cook">&lsaquo;</button><span class="cn">${esc(c.name)}</span><button data-p="${p.i}" data-d="1" aria-label="Next cook">&rsaquo;</button></div>
       <div class="tag">${esc(c.tag)}</div>
@@ -4128,8 +4152,9 @@ const IN_ICON = {
   gamepad:'<svg viewBox="0 0 24 24"><path d="M7.2 7h9.6a4.2 4.2 0 0 1 4.1 3.3l1 4.6A2.6 2.6 0 0 1 19.4 18c-.8 0-1.5-.4-2-1l-1-1.4H7.6l-1 1.4c-.5.6-1.2 1-2 1a2.6 2.6 0 0 1-2.5-3.1l1-4.6A4.2 4.2 0 0 1 7.2 7z" fill="currentColor"/><path d="M6.6 10.4v2.8M5.2 11.8H8" stroke="#fff" stroke-width="1.5" stroke-linecap="round"/><circle cx="16.4" cy="11" r="1" fill="#fff"/><circle cx="18.2" cy="12.8" r="1" fill="#fff"/></svg>',
   pad:'<svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.6" fill="currentColor"/><rect x="8.6" y="5" width="6.8" height="12" rx="1" fill="#fff" opacity=".85"/><circle cx="12" cy="19.2" r="1" fill="#fff"/></svg>',
   local:'<svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="2" fill="currentColor"/><rect x="4.2" y="5.8" width="15.6" height="9.4" rx="1" fill="#fff" opacity=".85"/><path d="M8.5 20h7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+  cpu:'<svg viewBox="0 0 24 24"><rect x="5.5" y="6.5" width="13" height="11" rx="3" fill="currentColor"/><circle cx="9.6" cy="11.6" r="1.5" fill="#fff"/><circle cx="14.4" cy="11.6" r="1.5" fill="#fff"/><path d="M9.8 14.8h4.4" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M12 6.5V3.6M8 17.5v2M16 17.5v2M5.5 11h-2M20.5 11h-2" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><circle cx="12" cy="3" r="1.3" fill="currentColor"/></svg>',
 };
-const IN_NAME = {gamepad:'Controller', pad:'Phone', local:'This screen'};
+const IN_NAME = {gamepad:'Controller', pad:'Phone', local:'This screen', cpu:'Computer'};
 
 const kitchenOf = p => G.mode === 'coop' ? G.kitchens[0] : G.kitchens[p.i];
 const rowOf = st => st.group.position.z < 1.5 ? 0 : 1;
@@ -4283,10 +4308,12 @@ function updateCursors(dt){
     if (c.act.textContent !== label) c.act.textContent = label;
     if (p.hop > 0){ p.hop -= dt; if (!c.el.classList.contains('hop')){ c.el.classList.add('hop'); setTimeout(() => c.el.classList.remove('hop'), 190); } }
     const pos = project(k, st.world(1.35));
+    // two cooks reaching for the same thing: stack the labels a whole one apart so both can be read
     const stack = players.filter(q => q.i < p.i && kitchenOf(q) === k && q.input.kind !== 'pad' && k.navStations[clamp(q.cur, 0, k.navStations.length - 1)] === st).length;
+    const h = c.el.offsetHeight || 44;
     const half = Math.min(c.el.offsetWidth, k.vp.w - 12) / 2 + 6;
     const x = clamp(pos.x, k.vp.x + half, k.vp.x + k.vp.w - half);
-    const y = clamp(pos.y - stack * 30, k.vp.y + c.el.offsetHeight + 6, k.vp.y + k.vp.h - 6);
+    const y = clamp(pos.y - stack * (h + 4), k.vp.y + h + 6, k.vp.y + k.vp.h - 6);
     c.el.style.left = x.toFixed(1) + 'px';
     c.el.style.top = y.toFixed(1) + 'px';
     st.flash = Math.max(st.flash, .45);
@@ -4302,6 +4329,181 @@ function renderSpare(){
   if (key === spareKey) return;
   spareKey = key;
   $('#spareList').innerHTML = rows.map(r => `<div class="sr" style="--pc:${r.p.color}"><i></i><span>${esc(cookOf(r.p.cook || 'rosa').name)} · ${esc(r.p.name)}</span><b>$${r.k.coins}</b></div>`).join('');
+}
+
+// ------------------------------------------------------------------ a cook the computer plays
+// The computer presses the same buttons everyone else does. Each time it is ready to act it
+// scores every station by what pressing it would be worth right now and goes for the best one.
+// Nothing here knows a burger from a pizza: it reads the recipes and the queue the restaurant
+// was built from, so a new restaurant needs no new computer player.
+const CPU_LEVELS = [
+  {id:'relaxed', name:'Relaxed', gap:[.7, 1.2], slip:.3},
+  {id:'steady',  name:'Steady',  gap:[.55, .95],  slip:.16},
+  {id:'sharp',   name:'Sharp',   gap:[.28, .5],   slip:.04},
+];
+CPU_LEVELS.forEach((l, i) => { l.i = i; });
+const cpuLevel = id => CPU_LEVELS.find(l => l.id === id) || CPU_LEVELS[1];
+
+// how badly somebody is waiting: 1 when they have just sat down, 3 when they are about to walk out
+const cpuNeed = c => c ? 1 + (1 - c.frac()) * 2 : 0;
+// the most impatient person waiting for anything this ingredient goes into
+function cpuWants(k, ing){
+  let worst = 0;
+  k.custs.forEach(c => {
+    if (c.state !== 'wait') return;
+    c.items.forEach(x => {
+      if (x.done) return;
+      const set = RECIPE[x.rid].set;
+      if (x.rid === ing || (set && set.has(ing))) worst = Math.max(worst, cpuNeed(c));
+    });
+  });
+  return worst;
+}
+// how many more of a cooked thing the queue needs than the kitchen already has in hand
+function cpuShort(k, ing){
+  let need = 0;
+  k.custs.forEach(c => {
+    if (c.state !== 'wait') return;
+    c.items.forEach(x => {
+      if (x.done) return;
+      const set = RECIPE[x.rid].set;
+      if (x.rid === ing || (set && set.has(ing))) need++;
+    });
+  });
+  let have = k.cookSlots.filter(s => s.item && s.item.kind === ing).length;
+  k.plateSpots.forEach(s => { if (s.plate && s.plate.items.has(ing)) have++; });
+  if (k.friesHolder && ing === 'fries') have += k.friesHolder.count;
+  return need - have;
+}
+// The one topping most worth adding next: a plate, and an order it could still become.
+// Without this a cook adds anything that appears in anybody's order and ends up with a
+// plate that finishes into a dish nobody asked for.
+function cpuBuild(k){
+  const jobs = [];
+  k.custs.forEach(c => {
+    if (c.state !== 'wait') return;
+    c.items.forEach(x => {
+      if (x.done) return;
+      const set = RECIPE[x.rid].set;
+      if (set) jobs.push({set, need: cpuNeed(c)});
+    });
+  });
+  if (!jobs.length) return null;
+  const base = k.R.base;
+  let want = null, score = -1;
+  k.plateSpots.forEach(sp => {
+    const pl = sp.plate;
+    if (!pl || pl.cook > 0) return;
+    jobs.forEach(j => {
+      if (!subset(pl.items, j.set)) return;                       // this plate can still become it
+      const missing = [...j.set].filter(i => !pl.items.has(i));
+      if (!missing.length) return;                                 // finished: serving takes it from here
+      const next = (base && !pl.items.has(base)) ? base : missing.find(i => i !== base);
+      if (!next || INGR[next].dest !== 'plate') return;            // cooked food gets there from the griddle
+      // finish what is started, and start with whoever is closest to walking out
+      const s = j.need * 10 + pl.items.size * 4 - missing.length * 3;
+      if (s > score){ score = s; want = next; }
+    });
+  });
+  return want;
+}
+function cpuValue(st, k, build){
+  const a = st.action();
+  if (!a || !a.run) return 0;
+  if (st instanceof CookSlot || st instanceof OvenSlot){
+    const stage = st.stage();
+    if (stage === 'warn') return 96;      // seconds from burning: move it now
+    if (stage === 'ready') return 74;
+    if (stage === 'burnt') return 34;     // clear the slot for the next one
+    return 0;
+  }
+  if (st instanceof PlateSpot){
+    // tapping a plate that isn't finished only picks it up, so judge the plate, not the action
+    const pl = st.plate;
+    if (!pl || !pl.items.size) return 0;
+    if (k.R.bake){
+      if (k.bakeErr(pl)) return 0;
+      if (!k.cookSlots.some(x => x instanceof OvenSlot && !x.pl)) return 0;
+      return 80;
+    }
+    const rid = k.recipeOf(pl.items), c = rid && k.wantsCust(rid);
+    if (!c) return 0;
+    return 84 + cpuNeed(c) * 6;
+  }
+  if (st instanceof CupSlot) return 58 + cpuNeed(k.wantsCust(st.drink)) * 7;
+  if (st instanceof FryHolder) return 58 + cpuNeed(k.wantsCust('fries')) * 7;
+  if (st instanceof Source){
+    const want = cpuWants(k, st.ing);
+    if (!want) return 0;
+    if (st.dest === 'plate') return st.ing === build ? 40 + want * 6 : 0;
+    return cpuShort(k, st.ing) > 0 ? 48 + want * 6 : 0;   // don't cook what is already coming
+  }
+  return 0;
+}
+// a plate holding something nobody can use any more: pick it up, then scrape it next time
+function cpuDeadPlate(k){
+  return k.plateSpots.find(s => s.plate && s.plate.items.size &&
+    !k.plateRecipes.some(r => subset(s.plate.items, r.set) && k.custs.some(c => c.state === 'wait' && c.needs(r.id)))) || null;
+}
+function cpuChoose(p, k){
+  // Sharing a counter: leave alone whatever another cook is already reaching for,
+  // so three of them don't all go for the same griddle.
+  const taken = new Set();
+  players.forEach(q => { if (q !== p && q.cpuAim && kitchenOf(q) === k) taken.add(q.cpuAim); });
+  const build = cpuBuild(k);
+  const worth = [];
+  k.navStations.forEach(st => { if (taken.has(st)) return; const v = cpuValue(st, k, build); if (v > 0) worth.push({st, v}); });
+  if (worth.length){
+    worth.sort((a, b) => b.v - a.v);
+    // A slower cook dithers over what to do next rather than doing something daft:
+    // it takes the second or third best job instead of the first.
+    let i = 0;
+    if (worth.length > 1 && Math.random() < cpuLevel(p.cpu).slip) i = 1 + Math.floor(Math.random() * Math.min(2, worth.length - 1));
+    return worth[i].st;
+  }
+  // Nothing worth doing: clear a plate holding something nobody can use.
+  // Picking it up, then the bin, is two presses, and which one is next is plain from the counter.
+  const dead = cpuDeadPlate(k);
+  if (dead){
+    if (k.sel === dead) return k.trash || null;
+    if (k.sel) return k.sel;      // put down whatever is held first
+    return dead;
+  }
+  return null;
+}
+function cpuTick(dt){
+  if (!players.some(p => p.input.kind === 'cpu')) return;
+  if (state === 'select'){
+    players.forEach(p => {
+      if (p.input.kind !== 'cpu' || p.ready) return;
+      p.cpuT -= dt;
+      if (p.cpuT <= 0) pickLock(p, true);
+    });
+    return;
+  }
+  if (state !== 'play') return;
+  players.forEach(p => {
+    if (p.input.kind !== 'cpu') return;
+    const k = kitchenOf(p);
+    if (!k || !k.navStations || !k.navStations.length) return;
+    p.cpuT -= dt;
+    if (p.cpuT > 0) return;
+    const lv = cpuLevel(p.cpu);
+    if (p.cpuAim){
+      // it reached for this a moment ago: press it, unless the counter moved on
+      const st = p.cpuAim; p.cpuAim = null;
+      p.cpuT = rr(lv.gap[0], lv.gap[1]);
+      const a = st.action();
+      if (a && a.run) k.click(st, p.i);
+      return;
+    }
+    const st = cpuChoose(p, k);
+    if (!st){ p.cpuT = .3; return; }
+    const i = k.navStations.indexOf(st);
+    if (i >= 0 && i !== p.cur){ p.cur = i; p.hop = .18; }
+    p.cpuAim = st;
+    p.cpuT = .16 + Math.random() * .14;   // a beat to reach for it
+  });
 }
 
 // ------------------------------------------------------------------ toast & hint
@@ -4490,6 +4692,7 @@ function frame(now){
   if (net){ if (net.role === 'host') hostTick(); else if (net.role === 'guest') guestTick(); else if (net.role === 'pad') padTick(); }
   if (net && net.role === 'pad') return;
   if (players.length || state === 'lobby' || state === 'select') pollGamepads(dt);
+  cpuTick(dt);
 
   const paused = state === 'paused';
   if (!paused) runTimers(dt);

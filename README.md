@@ -73,11 +73,29 @@ Players join the lobby one at a time, in whatever way suits them:
   button, and the phone connects straight to the TV over your Wi-Fi.
 - **This screen.** One player can take the keyboard: arrow keys or WASD to move,
   space to use. In co-op the mouse works too, drag and all.
+- **A computer cook.** **Add a computer cook** fills a place with one. It plays
+  against you in versus and alongside you in co-op, and the chip on its card
+  cycles **Relaxed / Steady / Sharp**.
+
+### How the computer cook plays
+
+It presses the same buttons everyone else does. Each time it is ready to act it
+scores every station on the counter and goes for the best one: food seconds from
+burning first, then a finished plate somebody is waiting for, then a drink or a
+side, then the next topping. That last one comes from a plan rather than a guess
+— it picks a plate and an order that plate could still become, and adds only what
+that order needs, so it doesn't end up holding a dish nobody asked for. Several
+of them on one counter leave alone whatever another cook is already reaching for.
+
+Nothing in it knows a burger from a pizza: it reads the recipes and the queue the
+restaurant was built from, so a new restaurant needs no new computer player. The
+level changes how fast it acts and how often it takes the second-best job instead
+of the best; over a fifty-second rush, Sharp took about $90 to Steady's $25.
 
 ### The cooks
 
-Once at least two people are in, everyone picks a cook on the character select
-screen — each with their own look and one perk:
+Once at least two cooks are in — people, computers, or a mix — everyone picks a
+cook on the character select screen, each with their own look and one perk:
 
 | Cook | | Perk |
 | --- | --- | --- |
